@@ -91,13 +91,13 @@ document.addEventListener("DOMContentLoaded", () => {
       sunIcon.hidden = false;
       moonIcon.hidden = true;
       themeToggle.setAttribute("aria-label", "Cambiar a tema claro");
-      if (themeColorMeta) themeColorMeta.setAttribute("content", "#1a1a1a");
+      if (themeColorMeta) themeColorMeta.setAttribute("content", "#24282b");
     } else {
       document.body.removeAttribute("data-theme");
       sunIcon.hidden = true;
       moonIcon.hidden = false;
       themeToggle.setAttribute("aria-label", "Cambiar a tema oscuro");
-      if (themeColorMeta) themeColorMeta.setAttribute("content", "#f0f2f5");
+      if (themeColorMeta) themeColorMeta.setAttribute("content", "#e8e3d9");
     }
   }
 
