@@ -2,7 +2,7 @@
 
 Aplicación web sencilla y rápida para preparar la compra del súper. Funciona sin frameworks, sin build y sin backend: todo se guarda en el propio navegador y, gracias a la PWA, se puede instalar en el móvil y usar sin conexión.
 
-🔗 **Demo:** <https://antgom.github.io/todolist/>
+**Demo:** <https://antgom.github.io/todolist/>
 
 ## Características
 
@@ -16,7 +16,7 @@ Aplicación web sencilla y rápida para preparar la compra del súper. Funciona 
 - **Progreso de compra**: contador, barra de progreso y artículos comprados tachados al final de su categoría.
 - **Edición fácil**: toca el nombre o la cantidad de un artículo para cambiar nombre, cantidad, unidad y categoría.
 - **Fusión de duplicados**: si añades un artículo pendiente con el mismo nombre y unidad, se suma la cantidad en lugar de duplicarlo.
-- **Favoritos**: marca artículos con `☆` para añadirlos con un clic desde la tarjeta de favoritos.
+- **Favoritos**: marca artículos con el icono de estrella para añadirlos con un clic desde la tarjeta de favoritos.
 - **Pegar lista**: añade varios artículos a la vez, uno por línea.
 - **Historial de compras**: al pulsar «Finalizar compra» los artículos comprados se guardan en el historial; desde ahí puedes repetir la compra o eliminar entradas.
 - **Deshacer** al eliminar, vaciar, fusionar, repetir o finalizar compra.
@@ -66,6 +66,8 @@ Y abre <http://127.0.0.1:5501>. También puedes usar la extensión **Live Server
 └── README.md
 ```
 
+Los iconos de la interfaz son SVG de [Lucide](https://lucide.dev/) (licencia ISC), incluidos como sprite inline en `index.html` para funcionar offline sin dependencias.
+
 ## Datos y almacenamiento
 
 Todo se guarda en `localStorage` del navegador; no hay cuentas ni servidor:
@@ -81,7 +83,7 @@ Los datos son locales a cada navegador/dispositivo. Si borras los datos del siti
 
 ## Actualizar la PWA
 
-El service worker cachea el shell de la app (`CACHE_NAME` en `sw.js`). Para publicar cambios de forma limpia, incrementa la versión de la caché en `sw.js` (por ejemplo `lista-compra-v1` → `lista-compra-v2`). Aun así, la navegación usa estrategia *network-first* y los recursos se revalidan en segundo plano.
+El service worker cachea el shell de la app (`CACHE_NAME` en `sw.js`). Para publicar cambios de forma limpia, incrementa la versión de la caché en `sw.js` (por ejemplo `lista-compra-v2` → `lista-compra-v3`). Aun así, la navegación usa estrategia *network-first* y los recursos se revalidan en segundo plano.
 
 ## Ideas futuras
 

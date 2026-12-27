@@ -8,16 +8,16 @@ export const UNITS = [
 ];
 
 export const CATEGORIES = [
-  { id: "verduras", label: "Frutas y verduras", emoji: "🥦" },
-  { id: "carnes", label: "Carnes y pescados", emoji: "🥩" },
-  { id: "lacteos", label: "Lácteos y huevos", emoji: "🥛" },
-  { id: "panaderia", label: "Panadería", emoji: "🥖" },
-  { id: "despensa", label: "Despensa", emoji: "🥫" },
-  { id: "congelados", label: "Congelados", emoji: "❄️" },
-  { id: "bebidas", label: "Bebidas", emoji: "🥤" },
-  { id: "limpieza", label: "Limpieza", emoji: "🧼" },
-  { id: "hogar", label: "Hogar e higiene", emoji: "🏠" },
-  { id: "otros", label: "Otros", emoji: "📦" },
+  { id: "verduras", label: "Frutas y verduras", icon: "salad" },
+  { id: "carnes", label: "Carnes y pescados", icon: "beef" },
+  { id: "lacteos", label: "Lácteos y huevos", icon: "milk" },
+  { id: "panaderia", label: "Panadería", icon: "croissant" },
+  { id: "despensa", label: "Despensa", icon: "package" },
+  { id: "congelados", label: "Congelados", icon: "snowflake" },
+  { id: "bebidas", label: "Bebidas", icon: "cup-soda" },
+  { id: "limpieza", label: "Limpieza", icon: "spray-can" },
+  { id: "hogar", label: "Hogar e higiene", icon: "house" },
+  { id: "otros", label: "Otros", icon: "box" },
 ];
 
 export const CATEGORY_IDS = new Set(CATEGORIES.map((category) => category.id));

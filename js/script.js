@@ -15,9 +15,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const progressFill = document.getElementById("progress-fill");
   const emptyState = document.getElementById("empty-state");
   const finalizeBtn = document.getElementById("finalize-purchase");
+  const finalizeLabel = document.getElementById("finalize-label");
   const clearDoneBtn = document.getElementById("clear-done");
+  const clearDoneLabel = document.getElementById("clear-done-label");
   const clearAllBtn = document.getElementById("clear-all");
   const themeToggle = document.getElementById("theme-toggle");
+  const sunIcon = themeToggle.querySelector(".icon-sun");
+  const moonIcon = themeToggle.querySelector(".icon-moon");
 
   const favoritesList = document.getElementById("favorites-list");
   const favoritesEmpty = document.getElementById("favorites-empty");
@@ -61,8 +65,22 @@ document.addEventListener("DOMContentLoaded", () => {
   for (const category of CATEGORIES) {
     const option = document.createElement("option");
     option.value = category.id;
-    option.textContent = `${category.emoji} ${category.label}`;
+    option.textContent = category.label;
     editCategorySelect.appendChild(option);
+  }
+
+  const SVG_NS = "http://www.w3.org/2000/svg";
+
+  function createIcon(name, extraClass = "") {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("class", `icon${extraClass ? ` ${extraClass}` : ""}`);
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+
+    const use = document.createElementNS(SVG_NS, "use");
+    use.setAttribute("href", `#icon-${name}`);
+    svg.appendChild(use);
+    return svg;
   }
 
   function applyTheme() {
@@ -70,12 +88,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const themeColorMeta = document.querySelector('meta[name="theme-color"]');
     if (isDark) {
       document.body.setAttribute("data-theme", "dark");
-      themeToggle.textContent = "☀️";
+      sunIcon.hidden = false;
+      moonIcon.hidden = true;
       themeToggle.setAttribute("aria-label", "Cambiar a tema claro");
       if (themeColorMeta) themeColorMeta.setAttribute("content", "#1a1a1a");
     } else {
       document.body.removeAttribute("data-theme");
-      themeToggle.textContent = "🌙";
+      sunIcon.hidden = true;
+      moonIcon.hidden = false;
       themeToggle.setAttribute("aria-label", "Cambiar a tema oscuro");
       if (themeColorMeta) themeColorMeta.setAttribute("content", "#f0f2f5");
     }
@@ -146,6 +166,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const checkmark = document.createElement("span");
     checkmark.className = "checkmark";
     checkmark.setAttribute("aria-hidden", "true");
+    checkmark.appendChild(createIcon("check", "check-icon"));
 
     checkLabel.append(checkbox, checkmark);
 
@@ -175,7 +196,7 @@ document.addEventListener("DOMContentLoaded", () => {
     favoriteBtn.type = "button";
     favoriteBtn.className = `icon-btn favorite-btn${isFavorite ? " active" : ""}`;
     favoriteBtn.dataset.action = "favorite";
-    favoriteBtn.textContent = isFavorite ? "★" : "☆";
+    favoriteBtn.appendChild(createIcon("star"));
     favoriteBtn.setAttribute(
       "aria-label",
       isFavorite
@@ -190,7 +211,7 @@ document.addEventListener("DOMContentLoaded", () => {
     deleteBtn.type = "button";
     deleteBtn.className = "icon-btn delete-btn";
     deleteBtn.dataset.action = "delete";
-    deleteBtn.textContent = "🗑️";
+    deleteBtn.appendChild(createIcon("trash-2"));
     deleteBtn.setAttribute("aria-label", `Eliminar ${item.name}`);
     deleteBtn.title = "Eliminar";
 
@@ -231,7 +252,7 @@ document.addEventListener("DOMContentLoaded", () => {
       removeBtn.type = "button";
       removeBtn.className = "favorite-remove";
       removeBtn.dataset.favoriteIndex = String(index);
-      removeBtn.textContent = "×";
+      removeBtn.appendChild(createIcon("x"));
       removeBtn.setAttribute(
         "aria-label",
         `Quitar ${favorite.name} de favoritos`
@@ -283,10 +304,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const repeatBtn = document.createElement("button");
       repeatBtn.type = "button";
-      repeatBtn.className = "secondary-btn small-btn";
+      repeatBtn.className = "secondary-btn small-btn btn-with-icon";
       repeatBtn.dataset.action = "repeat";
       repeatBtn.dataset.historyId = entry.id;
-      repeatBtn.textContent = "Repetir";
+      repeatBtn.appendChild(createIcon("rotate-ccw"));
+      const repeatLabel = document.createElement("span");
+      repeatLabel.textContent = "Repetir";
+      repeatBtn.appendChild(repeatLabel);
       repeatBtn.title = "Añadir estos artículos a la lista actual";
 
       const deleteBtn = document.createElement("button");
@@ -294,7 +318,7 @@ document.addEventListener("DOMContentLoaded", () => {
       deleteBtn.className = "icon-btn delete-btn";
       deleteBtn.dataset.action = "delete-history";
       deleteBtn.dataset.historyId = entry.id;
-      deleteBtn.textContent = "🗑️";
+      deleteBtn.appendChild(createIcon("trash-2"));
       deleteBtn.setAttribute(
         "aria-label",
         `Eliminar compra del ${formatHistoryDate(entry.date)} del historial`
@@ -320,10 +344,10 @@ document.addEventListener("DOMContentLoaded", () => {
     progressBar.setAttribute("aria-valuenow", String(percentage));
 
     finalizeBtn.disabled = doneCount === 0;
-    finalizeBtn.textContent =
+    finalizeLabel.textContent =
       doneCount > 0 ? `Finalizar compra (${doneCount})` : "Finalizar compra";
     clearDoneBtn.disabled = doneCount === 0;
-    clearDoneBtn.textContent =
+    clearDoneLabel.textContent =
       doneCount > 0
         ? `Vaciar comprados (${doneCount})`
         : "Vaciar comprados";
@@ -358,7 +382,9 @@ document.addEventListener("DOMContentLoaded", () => {
         heading.className = "category-title";
 
         const headingText = document.createElement("span");
-        headingText.textContent = `${category.emoji} ${category.label}`;
+        headingText.className = "category-name";
+        headingText.appendChild(createIcon(category.icon));
+        headingText.append(category.label);
 
         const pendingCount = categoryItems.filter((item) => !item.done).length;
         const count = document.createElement("span");

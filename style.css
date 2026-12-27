@@ -4,6 +4,33 @@
     box-sizing: border-box;
 }
 
+.svg-sprite {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+}
+
+.icon {
+    width: 1em;
+    height: 1em;
+    display: inline-block;
+    flex-shrink: 0;
+    vertical-align: middle;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.btn-with-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+}
+
 :root {
     --bg-color: #f0f2f5;
     --text-color: #2f3337;
@@ -72,11 +99,16 @@ nav h3 {
     height: 44px;
     border: none;
     border-radius: 8px;
-    font-size: 1.4rem;
+    font-size: 1.3rem;
     cursor: pointer;
     padding: 0.4rem;
     color: var(--text-color);
     box-shadow: none;
+}
+
+#theme-toggle .icon {
+    width: 22px;
+    height: 22px;
 }
 
 #theme-toggle:hover {
@@ -251,10 +283,20 @@ button:disabled {
 }
 
 .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
     text-align: center;
     color: var(--muted-color);
     padding: 1.5rem 0.5rem;
     font-size: 0.95rem;
+}
+
+.empty-icon {
+    width: 42px;
+    height: 42px;
+    opacity: 0.65;
 }
 
 .empty-state[hidden] {
@@ -272,7 +314,7 @@ button:disabled {
 .category-title {
     display: flex;
     justify-content: space-between;
-    align-items: baseline;
+    align-items: center;
     gap: 0.75rem;
     font-size: 0.95rem;
     font-weight: 700;
@@ -280,6 +322,17 @@ button:disabled {
     margin-bottom: 0.5rem;
     padding-bottom: 0.35rem;
     border-bottom: 1px solid var(--card-border);
+}
+
+.category-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.category-name .icon {
+    width: 18px;
+    height: 18px;
 }
 
 .category-count {
@@ -348,20 +401,25 @@ button:disabled {
     justify-content: center;
     border: 2px solid var(--button-bg);
     border-radius: 6px;
+    color: #fff;
     transition: background-color 0.15s ease;
     pointer-events: none;
+}
+
+.checkmark .check-icon {
+    width: 15px;
+    height: 15px;
+    stroke-width: 3;
+    opacity: 0;
+    transition: opacity 0.15s ease;
 }
 
 .item-check input:checked + .checkmark {
     background-color: var(--button-bg);
 }
 
-.item-check input:checked + .checkmark::after {
-    content: "✓";
-    color: #fff;
-    font-size: 0.95rem;
-    font-weight: 700;
-    line-height: 1;
+.item-check input:checked + .checkmark .check-icon {
+    opacity: 1;
 }
 
 .item-check input:focus-visible + .checkmark {
@@ -435,11 +493,24 @@ button:disabled {
 
 .favorite-btn {
     color: var(--muted-color);
-    font-size: 1.2rem;
+}
+
+.favorite-btn .icon {
+    width: 20px;
+    height: 20px;
 }
 
 .favorite-btn.active {
     color: #f5b301;
+}
+
+.favorite-btn.active .icon {
+    fill: currentColor;
+}
+
+.icon-btn.delete-btn .icon {
+    width: 18px;
+    height: 18px;
 }
 
 .finish-btn {
@@ -484,8 +555,17 @@ button:disabled {
 
 .quick-card h2,
 .history-card h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
     font-size: 1.05rem;
     font-weight: 600;
+}
+
+.quick-card h2 .icon,
+.history-card h2 .icon {
+    width: 19px;
+    height: 19px;
 }
 
 .quick-card .hint,
@@ -534,12 +614,19 @@ button:disabled {
 .favorite-remove {
     width: 34px;
     padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     background: transparent;
     color: var(--muted-color);
-    font-size: 1.05rem;
     box-shadow: none;
     border-radius: 0;
     border-left: 1px solid var(--card-border);
+}
+
+.favorite-remove .icon {
+    width: 16px;
+    height: 16px;
 }
 
 .favorite-remove:hover:not(:disabled) {
@@ -602,6 +689,11 @@ button:disabled {
     align-items: center;
     gap: 0.35rem;
     flex-shrink: 0;
+}
+
+.small-btn .icon {
+    width: 16px;
+    height: 16px;
 }
 
 /* Modales */
@@ -714,7 +806,11 @@ button:disabled {
     padding: 0.35rem 0.5rem;
     font-size: 0.9rem;
     box-shadow: none;
-    text-decoration: underline;
+}
+
+.toast button .icon {
+    width: 16px;
+    height: 16px;
 }
 
 .toast button:hover:not(:disabled) {
