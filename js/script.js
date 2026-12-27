@@ -1,98 +1,755 @@
-import { todoManager, themeManager } from "./state.js";
+import {
+  itemManager,
+  favoriteManager,
+  historyManager,
+  themeManager,
+} from "./state.js";
+import { CATEGORIES, UNITS } from "./categories.js";
 
 document.addEventListener("DOMContentLoaded", () => {
-  const todoForm = document.getElementById("todo-form");
-  const todoInput = document.getElementById("todo-input");
-  const todoList = document.getElementById("todo-list");
+  const itemForm = document.getElementById("item-form");
+  const itemInput = document.getElementById("item-input");
+  const listContainer = document.getElementById("shopping-list");
+  const itemsCount = document.getElementById("items-count");
+  const progressBar = document.getElementById("progress-bar");
+  const progressFill = document.getElementById("progress-fill");
+  const emptyState = document.getElementById("empty-state");
+  const finalizeBtn = document.getElementById("finalize-purchase");
+  const clearDoneBtn = document.getElementById("clear-done");
   const clearAllBtn = document.getElementById("clear-all");
   const themeToggle = document.getElementById("theme-toggle");
-  const modal = document.getElementById("confirm-modal");
+
+  const favoritesList = document.getElementById("favorites-list");
+  const favoritesEmpty = document.getElementById("favorites-empty");
+  const openPasteBtn = document.getElementById("open-paste");
+
+  const historyList = document.getElementById("history-list");
+  const historyEmpty = document.getElementById("history-empty");
+
+  const confirmModal = document.getElementById("confirm-modal");
   const confirmDeleteBtn = document.getElementById("confirm-delete");
   const cancelDeleteBtn = document.getElementById("cancel-delete");
 
-  // Cargar tema inicial
-  if (themeManager.getCurrentTheme() === "dark") {
-    document.body.setAttribute("data-theme", "dark");
+  const editModal = document.getElementById("edit-modal");
+  const editForm = document.getElementById("edit-form");
+  const editNameInput = document.getElementById("edit-name");
+  const editQtyInput = document.getElementById("edit-qty");
+  const editUnitSelect = document.getElementById("edit-unit");
+  const editCategorySelect = document.getElementById("edit-category");
+  const cancelEditBtn = document.getElementById("cancel-edit");
+
+  const pasteModal = document.getElementById("paste-modal");
+  const pasteForm = document.getElementById("paste-form");
+  const pasteInput = document.getElementById("paste-input");
+  const cancelPasteBtn = document.getElementById("cancel-paste");
+
+  const toast = document.getElementById("toast");
+  const toastMessage = document.getElementById("toast-message");
+  const toastUndoBtn = document.getElementById("toast-undo");
+
+  let editId = null;
+  let toastTimer = null;
+  let toastUndoAction = null;
+
+  // Rellenar los selectores del modal de edición
+  for (const unit of UNITS) {
+    const option = document.createElement("option");
+    option.value = unit.value;
+    option.textContent = unit.label;
+    editUnitSelect.appendChild(option);
+  }
+  for (const category of CATEGORIES) {
+    const option = document.createElement("option");
+    option.value = category.id;
+    option.textContent = `${category.emoji} ${category.label}`;
+    editCategorySelect.appendChild(option);
   }
 
-  // Pintar las tareas
-  function renderTodos() {
-    todoList.innerHTML = "";
-    todoManager.getTodos().forEach((todo, index) => {
-      const li = document.createElement("li");
-      li.className = `todo-item ${todo.completed ? "completed" : ""}`;
-
-      li.innerHTML = `
-        <input type="checkbox" ${todo.completed ? "checked" : ""}>
-        <span>${todo.text}</span>
-        <button class="delete-btn">🗑️</button>
-      `;
-
-      //Marcar tareas completadas
-      const checkbox = li.querySelector("input");
-      checkbox.addEventListener("change", () => {
-        todoManager.toggleTodo(index);
-        renderTodos();
-      });
-
-      //Eliminar tarea
-      const deleteBtn = li.querySelector(".delete-btn");
-      deleteBtn.addEventListener("click", () => {
-        todoManager.deleteTodo(index);
-        renderTodos();
-      });
-
-      todoList.appendChild(li);
-    });
-  }
-
-  // Mostrar y ocultar modal
-  function showModal() {
-    modal.classList.add("show");
-  }
-
-  function closeModal() {
-    modal.classList.remove("show");
-  }
-
-  // Eventos
-  todoForm.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const text = todoInput.value.trim();
-    if (text) {
-      todoManager.addTodo(text);
-      todoInput.value = "";
-      renderTodos();
-    }
-  });
-
-  clearAllBtn.addEventListener("click", showModal);
-
-  confirmDeleteBtn.addEventListener("click", () => {
-    todoManager.clearAllTodos();
-    renderTodos();
-    closeModal();
-  });
-
-  cancelDeleteBtn.addEventListener("click", closeModal);
-
-  themeToggle.addEventListener("click", () => {
-    const newTheme = themeManager.toggleTheme();
-    if (newTheme === "dark") {
+  function applyTheme() {
+    const isDark = themeManager.getCurrentTheme() === "dark";
+    const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+    if (isDark) {
       document.body.setAttribute("data-theme", "dark");
       themeToggle.textContent = "☀️";
+      themeToggle.setAttribute("aria-label", "Cambiar a tema claro");
+      if (themeColorMeta) themeColorMeta.setAttribute("content", "#1a1a1a");
     } else {
       document.body.removeAttribute("data-theme");
       themeToggle.textContent = "🌙";
+      themeToggle.setAttribute("aria-label", "Cambiar a tema oscuro");
+      if (themeColorMeta) themeColorMeta.setAttribute("content", "#f0f2f5");
+    }
+  }
+
+  function formatQuantity(item) {
+    const rounded = Math.round(Number(item.qty) * 1000) / 1000;
+    const text = Number.isInteger(rounded)
+      ? String(rounded)
+      : String(rounded).replace(".", ",");
+    return `${text} ${item.unit}`;
+  }
+
+  function describeAddResult(added, merged) {
+    const parts = [];
+    if (added > 0) {
+      parts.push(`${added} añadido${added === 1 ? "" : "s"}`);
+    }
+    if (merged > 0) {
+      parts.push(`${merged} fusionado${merged === 1 ? "" : "s"}`);
+    }
+    return parts.join(" y ");
+  }
+
+  function addMany(rawInputs) {
+    let added = 0;
+    let merged = 0;
+    for (const raw of rawInputs) {
+      const result = itemManager.addItem(raw);
+      if (!result) continue;
+      if (result.merged) merged += 1;
+      else added += 1;
+    }
+    return { added, merged };
+  }
+
+  function formatHistoryDate(isoDate) {
+    const date = new Date(isoDate);
+    if (Number.isNaN(date.getTime())) return "";
+    return date.toLocaleString("es-ES", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  }
+
+  function createItemElement(item) {
+    const li = document.createElement("li");
+    li.className = `shopping-item${item.done ? " done" : ""}`;
+    li.dataset.id = item.id;
+
+    const checkLabel = document.createElement("label");
+    checkLabel.className = "item-check";
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = item.done;
+    checkbox.dataset.action = "toggle";
+    checkbox.setAttribute(
+      "aria-label",
+      item.done
+        ? `Desmarcar ${item.name}`
+        : `Marcar ${item.name} como comprado`
+    );
+
+    const checkmark = document.createElement("span");
+    checkmark.className = "checkmark";
+    checkmark.setAttribute("aria-hidden", "true");
+
+    checkLabel.append(checkbox, checkmark);
+
+    // Tocar el nombre (o la cantidad) abre el modal de edición
+    const info = document.createElement("button");
+    info.type = "button";
+    info.className = "item-info";
+    info.dataset.action = "edit";
+    info.setAttribute("aria-label", `Editar ${item.name}`);
+    info.title = "Tocar para editar";
+
+    const name = document.createElement("span");
+    name.className = "item-name";
+    name.textContent = item.name;
+
+    const qty = document.createElement("span");
+    qty.className = "item-qty";
+    qty.textContent = formatQuantity(item);
+
+    info.append(name, qty);
+
+    const actions = document.createElement("div");
+    actions.className = "item-actions";
+
+    const isFavorite = favoriteManager.isFavorite(item.name);
+    const favoriteBtn = document.createElement("button");
+    favoriteBtn.type = "button";
+    favoriteBtn.className = `icon-btn favorite-btn${isFavorite ? " active" : ""}`;
+    favoriteBtn.dataset.action = "favorite";
+    favoriteBtn.textContent = isFavorite ? "★" : "☆";
+    favoriteBtn.setAttribute(
+      "aria-label",
+      isFavorite
+        ? `Quitar ${item.name} de favoritos`
+        : `Añadir ${item.name} a favoritos`
+    );
+    favoriteBtn.title = isFavorite
+      ? "Quitar de favoritos"
+      : "Añadir a favoritos";
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "icon-btn delete-btn";
+    deleteBtn.dataset.action = "delete";
+    deleteBtn.textContent = "🗑️";
+    deleteBtn.setAttribute("aria-label", `Eliminar ${item.name}`);
+    deleteBtn.title = "Eliminar";
+
+    actions.append(favoriteBtn, deleteBtn);
+    li.append(checkLabel, info, actions);
+    return li;
+  }
+
+  function renderFavorites() {
+    const favorites = favoriteManager.getFavorites();
+    favoritesEmpty.hidden = favorites.length !== 0;
+    favoritesList.innerHTML = "";
+
+    favorites.forEach((favorite, index) => {
+      const chip = document.createElement("div");
+      chip.className = "favorite-chip";
+
+      const addBtn = document.createElement("button");
+      addBtn.type = "button";
+      addBtn.className = "favorite-add";
+      addBtn.dataset.favoriteIndex = String(index);
+      addBtn.setAttribute(
+        "aria-label",
+        `Añadir ${favorite.name} a la lista`
+      );
+
+      const nameSpan = document.createElement("span");
+      nameSpan.className = "favorite-name";
+      nameSpan.textContent = favorite.name;
+
+      const qtySpan = document.createElement("span");
+      qtySpan.className = "favorite-qty";
+      qtySpan.textContent = formatQuantity(favorite);
+
+      addBtn.append(nameSpan, qtySpan);
+
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "favorite-remove";
+      removeBtn.dataset.favoriteIndex = String(index);
+      removeBtn.textContent = "×";
+      removeBtn.setAttribute(
+        "aria-label",
+        `Quitar ${favorite.name} de favoritos`
+      );
+      removeBtn.title = "Quitar de favoritos";
+
+      chip.append(addBtn, removeBtn);
+      favoritesList.appendChild(chip);
+    });
+  }
+
+  function renderHistory() {
+    const entries = historyManager.getHistory();
+    historyEmpty.hidden = entries.length !== 0;
+    historyList.innerHTML = "";
+
+    for (const entry of entries) {
+      const article = document.createElement("article");
+      article.className = "history-entry";
+
+      const info = document.createElement("div");
+      info.className = "history-info";
+
+      const meta = document.createElement("div");
+      meta.className = "history-meta";
+
+      const dateSpan = document.createElement("span");
+      dateSpan.className = "history-date";
+      dateSpan.textContent = formatHistoryDate(entry.date);
+
+      const countSpan = document.createElement("span");
+      countSpan.className = "history-count";
+      countSpan.textContent = `${entry.items.length} ${
+        entry.items.length === 1 ? "artículo" : "artículos"
+      }`;
+
+      meta.append(dateSpan, countSpan);
+
+      const itemsText = document.createElement("p");
+      itemsText.className = "history-items";
+      itemsText.textContent = entry.items
+        .map((item) => `${item.name} (${formatQuantity(item)})`)
+        .join(", ");
+
+      info.append(meta, itemsText);
+
+      const actions = document.createElement("div");
+      actions.className = "history-actions";
+
+      const repeatBtn = document.createElement("button");
+      repeatBtn.type = "button";
+      repeatBtn.className = "secondary-btn small-btn";
+      repeatBtn.dataset.action = "repeat";
+      repeatBtn.dataset.historyId = entry.id;
+      repeatBtn.textContent = "Repetir";
+      repeatBtn.title = "Añadir estos artículos a la lista actual";
+
+      const deleteBtn = document.createElement("button");
+      deleteBtn.type = "button";
+      deleteBtn.className = "icon-btn delete-btn";
+      deleteBtn.dataset.action = "delete-history";
+      deleteBtn.dataset.historyId = entry.id;
+      deleteBtn.textContent = "🗑️";
+      deleteBtn.setAttribute(
+        "aria-label",
+        `Eliminar compra del ${formatHistoryDate(entry.date)} del historial`
+      );
+      deleteBtn.title = "Eliminar del historial";
+
+      actions.append(repeatBtn, deleteBtn);
+      article.append(info, actions);
+      historyList.appendChild(article);
+    }
+  }
+
+  function render() {
+    const items = itemManager.getItems();
+    const total = items.length;
+    const doneCount = items.filter((item) => item.done).length;
+
+    itemsCount.textContent =
+      total === 0 ? "Lista vacía" : `${doneCount} de ${total} comprados`;
+
+    const percentage = total === 0 ? 0 : Math.round((doneCount / total) * 100);
+    progressFill.style.width = `${percentage}%`;
+    progressBar.setAttribute("aria-valuenow", String(percentage));
+
+    finalizeBtn.disabled = doneCount === 0;
+    finalizeBtn.textContent =
+      doneCount > 0 ? `Finalizar compra (${doneCount})` : "Finalizar compra";
+    clearDoneBtn.disabled = doneCount === 0;
+    clearDoneBtn.textContent =
+      doneCount > 0
+        ? `Vaciar comprados (${doneCount})`
+        : "Vaciar comprados";
+    clearAllBtn.disabled = total === 0;
+
+    emptyState.hidden = total !== 0;
+
+    listContainer.innerHTML = "";
+    if (total > 0) {
+      const groups = new Map();
+      for (const item of items) {
+        if (!groups.has(item.category)) {
+          groups.set(item.category, []);
+        }
+        groups.get(item.category).push(item);
+      }
+
+      for (const category of CATEGORIES) {
+        const categoryItems = groups.get(category.id);
+        if (!categoryItems || categoryItems.length === 0) continue;
+
+        // Pendientes primero; los comprados quedan al final del grupo.
+        const sorted = [...categoryItems].sort(
+          (a, b) =>
+            Number(a.done) - Number(b.done) || a.createdAt - b.createdAt
+        );
+
+        const section = document.createElement("section");
+        section.className = "category-group";
+
+        const heading = document.createElement("h2");
+        heading.className = "category-title";
+
+        const headingText = document.createElement("span");
+        headingText.textContent = `${category.emoji} ${category.label}`;
+
+        const pendingCount = categoryItems.filter((item) => !item.done).length;
+        const count = document.createElement("span");
+        count.className = "category-count";
+        count.textContent =
+          pendingCount === 0
+            ? "completa"
+            : `${pendingCount} ${
+                pendingCount === 1 ? "pendiente" : "pendientes"
+              }`;
+
+        heading.append(headingText, count);
+
+        const ul = document.createElement("ul");
+        ul.className = "shopping-list";
+        for (const item of sorted) {
+          ul.appendChild(createItemElement(item));
+        }
+
+        section.append(heading, ul);
+        listContainer.appendChild(section);
+      }
+    }
+
+    renderFavorites();
+    renderHistory();
+  }
+
+  function closeAllModals() {
+    document
+      .querySelectorAll(".modal.show")
+      .forEach((modal) => modal.classList.remove("show"));
+    editId = null;
+  }
+
+  function hideToast() {
+    clearTimeout(toastTimer);
+    toast.classList.remove("show");
+    toastUndoAction = null;
+  }
+
+  function showUndo(message, undoAction) {
+    toastMessage.textContent = message;
+    toastUndoAction = undoAction;
+    toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, 5000);
+  }
+
+  function openEditModal(item) {
+    editId = item.id;
+    editNameInput.value = item.name;
+    editQtyInput.value = String(item.qty);
+    editUnitSelect.value = item.unit;
+    editCategorySelect.value = item.category;
+    editModal.classList.add("show");
+    editNameInput.focus();
+    editNameInput.select();
+  }
+
+  function handleDelete(id) {
+    const item = itemManager.getItem(id);
+    if (!item) return;
+
+    const snapshot = itemManager.getSnapshot();
+    itemManager.deleteItem(id);
+    render();
+    showUndo(`Has quitado "${item.name}"`, () => {
+      itemManager.restoreSnapshot(snapshot);
+      render();
+    });
+  }
+
+  function handleToggleFavorite(id) {
+    const item = itemManager.getItem(id);
+    if (!item) return;
+    favoriteManager.toggleFavorite(item);
+    render();
+  }
+
+  function handleDeleteHistory(id) {
+    const snapshot = historyManager.getSnapshot();
+    if (!historyManager.deleteEntry(id)) return;
+    renderHistory();
+    showUndo("Compra eliminada del historial", () => {
+      historyManager.restoreSnapshot(snapshot);
+      renderHistory();
+    });
+  }
+
+  function handleRepeatHistory(id) {
+    const entry = historyManager
+      .getHistory()
+      .find((candidate) => candidate.id === id);
+    if (!entry) return;
+
+    const snapshot = itemManager.getSnapshot();
+    const result = addMany(
+      entry.items.map((item) => ({ ...item, done: false }))
+    );
+
+    if (result.added + result.merged === 0) return;
+
+    render();
+    showUndo(
+      `Compra repetida: ${describeAddResult(result.added, result.merged)}`,
+      () => {
+        itemManager.restoreSnapshot(snapshot);
+        render();
+      }
+    );
+  }
+
+  // Añadir artículo
+  itemForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const raw = itemInput.value.trim();
+    if (!raw) return;
+
+    const snapshot = itemManager.getSnapshot();
+    const result = itemManager.addItem(raw);
+    if (!result) return;
+
+    itemInput.value = "";
+    render();
+
+    if (result.merged) {
+      showUndo(
+        `"${result.item.name}" ya estaba: ahora ${formatQuantity(result.item)}`,
+        () => {
+          itemManager.restoreSnapshot(snapshot);
+          render();
+        }
+      );
+    }
+
+    itemInput.focus();
+  });
+
+  // Marcar / desmarcar comprado
+  listContainer.addEventListener("change", (event) => {
+    const checkbox = event.target.closest('input[data-action="toggle"]');
+    if (!checkbox) return;
+    const row = checkbox.closest(".shopping-item");
+    if (!row) return;
+
+    itemManager.toggleItem(row.dataset.id);
+    render();
+  });
+
+  // Editar / favorito / eliminar
+  listContainer.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-action]");
+    if (!button) return;
+    const row = button.closest(".shopping-item");
+    if (!row) return;
+
+    const id = row.dataset.id;
+    const action = button.dataset.action;
+
+    if (action === "edit") {
+      const item = itemManager.getItem(id);
+      if (item) openEditModal(item);
+    } else if (action === "favorite") {
+      handleToggleFavorite(id);
+    } else if (action === "delete") {
+      handleDelete(id);
     }
   });
 
-  // Cerrar modal al hacer clic fuera
-  modal.addEventListener("click", (e) => {
-    if (e.target === modal) {
-      closeModal();
+  // Favoritos: añadir con un clic o quitar
+  favoritesList.addEventListener("click", (event) => {
+    const removeBtn = event.target.closest(".favorite-remove");
+    if (removeBtn) {
+      const favorite =
+        favoriteManager.getFavorites()[Number(removeBtn.dataset.favoriteIndex)];
+      if (favorite) {
+        favoriteManager.removeFavorite(favorite.name);
+        render();
+      }
+      return;
+    }
+
+    const addBtn = event.target.closest(".favorite-add");
+    if (!addBtn) return;
+
+    const favorite =
+      favoriteManager.getFavorites()[Number(addBtn.dataset.favoriteIndex)];
+    if (!favorite) return;
+
+    const snapshot = itemManager.getSnapshot();
+    const result = itemManager.addItem({ ...favorite, done: false });
+    if (!result) return;
+
+    render();
+
+    const message = result.merged
+      ? `"${result.item.name}" ya estaba: ahora ${formatQuantity(result.item)}`
+      : `Añadido: ${result.item.name}`;
+
+    showUndo(message, () => {
+      itemManager.restoreSnapshot(snapshot);
+      render();
+    });
+  });
+
+  // Historial: repetir o eliminar compra
+  historyList.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-action]");
+    if (!button) return;
+    const id = button.dataset.historyId;
+    if (!id) return;
+
+    if (button.dataset.action === "repeat") {
+      handleRepeatHistory(id);
+    } else if (button.dataset.action === "delete-history") {
+      handleDeleteHistory(id);
     }
   });
 
-  renderTodos();
+  // Guardar cambios del modal de edición
+  editForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!editId) return;
+
+    const name = editNameInput.value.trim();
+    if (!name) {
+      editNameInput.focus();
+      return;
+    }
+
+    const qty = Number(String(editQtyInput.value).replace(",", "."));
+    if (!Number.isFinite(qty) || qty <= 0) {
+      editQtyInput.focus();
+      return;
+    }
+
+    itemManager.updateItem(editId, {
+      name,
+      qty,
+      unit: editUnitSelect.value,
+      category: editCategorySelect.value,
+    });
+
+    closeAllModals();
+    render();
+  });
+
+  cancelEditBtn.addEventListener("click", closeAllModals);
+
+  // Finalizar compra: guarda los comprados en el historial y los quita de la lista
+  finalizeBtn.addEventListener("click", () => {
+    const doneItems = itemManager
+      .getItems()
+      .filter((item) => item.done)
+      .map((item) => ({ ...item, done: false }));
+
+    if (doneItems.length === 0) return;
+
+    const itemsSnapshot = itemManager.getSnapshot();
+    const historySnapshot = historyManager.getSnapshot();
+
+    historyManager.addEntry(doneItems);
+    itemManager.clearDone();
+    render();
+
+    const count = doneItems.length;
+    showUndo(
+      `Compra guardada en el historial (${count} ${
+        count === 1 ? "artículo" : "artículos"
+      })`,
+      () => {
+        itemManager.restoreSnapshot(itemsSnapshot);
+        historyManager.restoreSnapshot(historySnapshot);
+        render();
+      }
+    );
+  });
+
+  // Vaciar comprados
+  clearDoneBtn.addEventListener("click", () => {
+    const doneCount = itemManager
+      .getItems()
+      .filter((item) => item.done).length;
+    if (doneCount === 0) return;
+
+    const snapshot = itemManager.getSnapshot();
+    itemManager.clearDone();
+    render();
+
+    const message =
+      doneCount === 1
+        ? "Se quitó 1 artículo comprado"
+        : `Se quitaron ${doneCount} artículos comprados`;
+
+    showUndo(message, () => {
+      itemManager.restoreSnapshot(snapshot);
+      render();
+    });
+  });
+
+  // Borrar toda la lista (con confirmación)
+  clearAllBtn.addEventListener("click", () => {
+    if (itemManager.getItems().length === 0) return;
+    confirmModal.classList.add("show");
+  });
+
+  confirmDeleteBtn.addEventListener("click", () => {
+    const snapshot = itemManager.getSnapshot();
+    itemManager.clearAll();
+    render();
+    closeAllModals();
+    showUndo("Lista vaciada", () => {
+      itemManager.restoreSnapshot(snapshot);
+      render();
+    });
+  });
+
+  cancelDeleteBtn.addEventListener("click", closeAllModals);
+
+  // Pegar lista (varias líneas)
+  openPasteBtn.addEventListener("click", () => {
+    pasteInput.value = "";
+    pasteModal.classList.add("show");
+    pasteInput.focus();
+  });
+
+  pasteForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const lines = pasteInput.value
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+
+    if (lines.length === 0) {
+      pasteInput.focus();
+      return;
+    }
+
+    const snapshot = itemManager.getSnapshot();
+    const result = addMany(lines);
+    if (result.added + result.merged === 0) return;
+
+    closeAllModals();
+    render();
+    showUndo(
+      `Lista añadida: ${describeAddResult(result.added, result.merged)}`,
+      () => {
+        itemManager.restoreSnapshot(snapshot);
+        render();
+      }
+    );
+  });
+
+  cancelPasteBtn.addEventListener("click", closeAllModals);
+
+  // Cerrar modales haciendo clic fuera o con Escape
+  for (const modal of [confirmModal, editModal, pasteModal]) {
+    modal.addEventListener("click", (event) => {
+      if (event.target === modal) {
+        closeAllModals();
+      }
+    });
+  }
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      closeAllModals();
+    }
+  });
+
+  // Deshacer del toast
+  toastUndoBtn.addEventListener("click", () => {
+    const action = toastUndoAction;
+    hideToast();
+    if (action) action();
+  });
+
+  // Tema claro/oscuro
+  themeToggle.addEventListener("click", () => {
+    themeManager.toggleTheme();
+    applyTheme();
+  });
+
+  applyTheme();
+  render();
+
+  // PWA: registro del service worker para funcionar offline e instalable
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./sw.js").catch((error) => {
+      console.warn("No se pudo registrar el service worker:", error);
+    });
+  }
 });

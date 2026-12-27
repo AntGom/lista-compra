@@ -4,46 +4,140 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Lista de tareas</title>
-    <link rel="stylesheet" href="style.css">
+    <meta name="description" content="Lista de la compra sencilla, rápida y sin conexión.">
+    <meta name="theme-color" content="#1a1a1a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Compra">
+    <title>Lista de la compra</title>
+    <link rel="manifest" href="./manifest.json">
+    <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png">
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+    <link rel="stylesheet" href="./style.css">
 </head>
 
 <body>
     <nav>
-        <h3>Lista de Tareas</h3>
-        <button id="theme-toggle" aria-label="Cambiar tema">☀️</button>
+        <h3>Lista de la Compra</h3>
+        <button id="theme-toggle" type="button" aria-label="Cambiar tema">☀️</button>
     </nav>
 
-    <div class="container">
+    <main class="container">
         <header>
-            <h1>¿Qué tengo que hacer?</h1>
+            <h1>¿Qué falta en casa?</h1>
         </header>
+
         <div class="card main-card">
-            <form id="todo-form">
-                <input type="text" id="todo-input" placeholder="Nueva tarea..." required>
-                <div id="todo-controls">
-                     <button type="submit">Añadir tarea</button>
-                    <button id="clear-all" type="button">Borrar todas</button>
-                </div>
-               
+            <form id="item-form" autocomplete="off">
+                <label class="sr-only" for="item-input">Añadir artículo</label>
+                <input type="text" id="item-input" placeholder="Ej.: 2 kg tomates, leche x2..."
+                    enterkeyhint="done" required autofocus>
+                <button type="submit">Añadir</button>
             </form>
 
-            
+            <div class="list-summary">
+                <span id="items-count" aria-live="polite">Lista vacía</span>
+                <div class="progress-bar" id="progress-bar" role="progressbar" aria-label="Progreso de la compra"
+                    aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                    <div class="progress-fill" id="progress-fill"></div>
+                </div>
+            </div>
 
-            <ul id="todo-list"></ul>
-        </>
-    </div>
+            <p id="empty-state" class="empty-state">Tu lista está vacía. Añade lo primero que necesites.</p>
 
-    <!-- Modal de confirmación -->
-    <div id="confirm-modal" class="modal">
-        <div class="modal-content card">
-            <h2>¿Estás seguro?</h2>
-            <p>¿Realmente deseas eliminar todas las tareas?</p>
-            <div class="modal-buttons">
-                <button id="confirm-delete" class="delete-btn">Sí, borrar todo</button>
-                <button id="cancel-delete">Cancelar</button>
+            <div id="shopping-list"></div>
+
+            <div class="list-actions">
+                <button id="finalize-purchase" type="button" class="finish-btn" disabled>Finalizar compra</button>
+                <button id="clear-done" type="button" class="secondary-btn" disabled>Vaciar comprados</button>
+                <button id="clear-all" type="button" class="danger-btn" disabled>Borrar toda la lista</button>
             </div>
         </div>
+
+        <section class="card quick-card" aria-labelledby="favorites-title">
+            <div class="card-header-row">
+                <h2 id="favorites-title">⭐ Favoritos</h2>
+                <button id="open-paste" type="button" class="secondary-btn small-btn">📋 Pegar lista</button>
+            </div>
+            <p id="favorites-empty" class="hint">
+                Marca con ☆ tus artículos habituales y aparecerán aquí para añadirlos con un clic.
+            </p>
+            <div id="favorites-list" class="chips"></div>
+        </section>
+
+        <section class="card history-card" aria-labelledby="history-title">
+            <h2 id="history-title">🕘 Historial de compras</h2>
+            <p id="history-empty" class="hint">
+                Cuando pulses «Finalizar compra», los artículos comprados se guardarán aquí para poder repetirlos.
+            </p>
+            <div id="history-list" class="history-list"></div>
+        </section>
+    </main>
+
+    <!-- Modal de confirmación para borrar todo -->
+    <div id="confirm-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+        <div class="modal-content card">
+            <h2 id="confirm-title">¿Borrar toda la lista?</h2>
+            <p>Se eliminarán todos los artículos. Podrás deshacerlo justo después.</p>
+            <div class="modal-buttons">
+                <button id="confirm-delete" type="button" class="danger-btn">Sí, borrar todo</button>
+                <button id="cancel-delete" type="button" class="secondary-btn">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de edición -->
+    <div id="edit-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="edit-title">
+        <div class="modal-content card">
+            <h2 id="edit-title">Editar artículo</h2>
+            <form id="edit-form" class="edit-form">
+                <label for="edit-name">Nombre</label>
+                <input id="edit-name" type="text" required autocomplete="off">
+
+                <div class="edit-row">
+                    <div>
+                        <label for="edit-qty">Cantidad</label>
+                        <input id="edit-qty" type="number" min="0.01" step="any" inputmode="decimal" required>
+                    </div>
+                    <div>
+                        <label for="edit-unit">Unidad</label>
+                        <select id="edit-unit"></select>
+                    </div>
+                </div>
+
+                <label for="edit-category">Categoría</label>
+                <select id="edit-category"></select>
+
+                <div class="modal-buttons">
+                    <button type="submit">Guardar</button>
+                    <button id="cancel-edit" type="button" class="secondary-btn">Cancelar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal para pegar varias líneas -->
+    <div id="paste-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="paste-title">
+        <div class="modal-content card">
+            <h2 id="paste-title">Pegar lista</h2>
+            <p>Escribe o pega un artículo por línea. Se añadirán todos de una vez.</p>
+            <form id="paste-form" class="edit-form">
+                <label class="sr-only" for="paste-input">Artículos, uno por línea</label>
+                <textarea id="paste-input" rows="7"
+                    placeholder="2 kg tomates&#10;leche x2&#10;huevos&#10;pan"></textarea>
+                <div class="modal-buttons">
+                    <button type="submit">Añadir todos</button>
+                    <button id="cancel-paste" type="button" class="secondary-btn">Cancelar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast para deshacer -->
+    <div id="toast" class="toast" role="status" aria-live="polite">
+        <span id="toast-message"></span>
+        <button id="toast-undo" type="button">Deshacer</button>
     </div>
 
     <script type="module" src="./js/script.js"></script>
