@@ -1,4 +1,4 @@
-const CACHE_NAME = "lista-compra-v6";
+const CACHE_NAME = "lista-compra-v7";
 
 const APP_SHELL = [
   "./",

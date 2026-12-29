@@ -85,7 +85,7 @@ Los datos son locales a cada navegador/dispositivo. Si borras los datos del siti
 
 ## Actualizar la PWA
 
-El service worker cachea el shell de la app (`CACHE_NAME` en `sw.js`). Para publicar cambios de forma limpia, incrementa la versión de la caché en `sw.js` (por ejemplo `lista-compra-v5` → `lista-compra-v6`). Aun así, la navegación usa estrategia *network-first* y los recursos se revalidan en segundo plano.
+El service worker cachea el shell de la app (`CACHE_NAME` en `sw.js`). Para publicar cambios de forma limpia, incrementa la versión de la caché en `sw.js` (por ejemplo `lista-compra-v6` → `lista-compra-v7`). Aun así, la navegación usa estrategia *network-first* y los recursos se revalidan en segundo plano.
 
 ## Ideas futuras
 

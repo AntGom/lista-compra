@@ -1053,12 +1053,27 @@ button:disabled {
         flex-direction: column;
     }
 
+    #item-form input[type="text"] {
+        flex: 0 0 auto;
+        width: 100%;
+    }
+
     #item-form button {
+        flex: 0 0 auto;
         width: 100%;
     }
 
     .list-actions {
         flex-direction: column;
+    }
+
+    .list-actions button {
+        flex: 0 0 auto;
+        width: 100%;
+    }
+
+    .modal-buttons button {
+        flex: 0 0 auto;
     }
 
     .edit-row {
