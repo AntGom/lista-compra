@@ -2,7 +2,7 @@
 
 Aplicación web sencilla y rápida para preparar la compra del súper. Funciona sin frameworks, sin build y sin backend: todo se guarda en el propio navegador y, gracias a la PWA, se puede instalar en el móvil y usar sin conexión.
 
-**Demo:** <https://antgom.github.io/todolist/>
+**Demo:** <https://antgom.github.io/lista-compra/>
 
 ## Características
 
@@ -26,7 +26,7 @@ Aplicación web sencilla y rápida para preparar la compra del súper. Funciona 
 
 ## Uso
 
-1. Abre la [demo](https://antgom.github.io/todolist/) o ejecútala en local (ver abajo).
+1. Abre la [demo](https://antgom.github.io/lista-compra/) o ejecútala en local (ver abajo).
 2. Escribe un artículo (o varios separados por comas) en el campo de texto y pulsa **Añadir** (o Enter). También puedes pulsar **Elegir** para seleccionar productos del catálogo por categorías.
 3. Marca el checkbox cuando lo metas en el carrito: el artículo pasa a la sección **Comprados** al final de la lista.
 4. Pulsa **Finalizar compra** para guardar los artículos comprados en el historial y quitarlos de la lista (los pendientes se quedan).
