@@ -183,6 +183,12 @@ function normalizeItem(raw) {
   const createdAt = Number.isFinite(createdAtNumber)
     ? createdAtNumber
     : Date.now();
+  const doneAtNumber = Number(raw.doneAt);
+  const doneAt = done
+    ? Number.isFinite(doneAtNumber) && doneAtNumber > 0
+      ? doneAtNumber
+      : createdAt
+    : null;
 
   return {
     id: typeof raw.id === "string" && raw.id ? raw.id : generateId(),
@@ -191,6 +197,7 @@ function normalizeItem(raw) {
     unit,
     category,
     done,
+    doneAt,
     createdAt,
   };
 }
@@ -298,6 +305,7 @@ const itemManager = {
       category: parsed.category,
       id: generateId(),
       done: false,
+      doneAt: null,
       createdAt: Date.now(),
     };
 
@@ -310,6 +318,7 @@ const itemManager = {
     const item = items.find((candidate) => candidate.id === id);
     if (!item) return null;
     item.done = !item.done;
+    item.doneAt = item.done ? Date.now() : null;
     saveItems(items);
     return item;
   },

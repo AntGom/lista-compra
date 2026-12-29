@@ -12,6 +12,7 @@ Aplicación web sencilla y rápida para preparar la compra del súper. Funciona 
   - `leche x2` → Leche, 2 ud
   - `tomates 2 kg` → Tomates, 2 kg
   - `huevos` → Huevos, 1 ud
+- **Varios artículos a la vez**: sepáralos con comas (`2 kg tomates, leche x2, huevos`) y se añadirán todos de una vez.
 - **Agrupación por categorías** (frutas y verduras, carnes, lácteos, panadería, despensa, congelados, bebidas, limpieza, hogar y otros) con detección automática por palabras clave.
 - **Progreso de compra**: contador, barra de progreso y artículos comprados tachados al final de su categoría.
 - **Edición fácil**: toca el nombre o la cantidad de un artículo para cambiar nombre, cantidad, unidad y categoría.
@@ -83,7 +84,7 @@ Los datos son locales a cada navegador/dispositivo. Si borras los datos del siti
 
 ## Actualizar la PWA
 
-El service worker cachea el shell de la app (`CACHE_NAME` en `sw.js`). Para publicar cambios de forma limpia, incrementa la versión de la caché en `sw.js` (por ejemplo `lista-compra-v2` → `lista-compra-v3`). Aun así, la navegación usa estrategia *network-first* y los recursos se revalidan en segundo plano.
+El service worker cachea el shell de la app (`CACHE_NAME` en `sw.js`). Para publicar cambios de forma limpia, incrementa la versión de la caché en `sw.js` (por ejemplo `lista-compra-v3` → `lista-compra-v4`). Aun así, la navegación usa estrategia *network-first* y los recursos se revalidan en segundo plano.
 
 ## Ideas futuras
 

@@ -132,6 +132,30 @@ document.addEventListener("DOMContentLoaded", () => {
     return { added, merged };
   }
 
+  // Separa por comas sin romper decimales como "1,5 l leche".
+  function splitItemsByCommas(text) {
+    const parts = [];
+    let current = "";
+
+    for (let i = 0; i < text.length; i += 1) {
+      const char = text[i];
+      if (char === ",") {
+        const previous = text[i - 1] ?? "";
+        const next = text[i + 1] ?? "";
+        const isDecimalComma = /\d/.test(previous) && /\d/.test(next);
+        if (!isDecimalComma) {
+          parts.push(current);
+          current = "";
+          continue;
+        }
+      }
+      current += char;
+    }
+
+    parts.push(current);
+    return parts.map((part) => part.trim()).filter(Boolean);
+  }
+
   function formatHistoryDate(isoDate) {
     const date = new Date(isoDate);
     if (Number.isNaN(date.getTime())) return "";
@@ -357,22 +381,24 @@ document.addEventListener("DOMContentLoaded", () => {
 
     listContainer.innerHTML = "";
     if (total > 0) {
+      const pendingItems = items.filter((item) => !item.done);
+      const doneItems = items.filter((item) => item.done);
+
       const groups = new Map();
-      for (const item of items) {
+      for (const item of pendingItems) {
         if (!groups.has(item.category)) {
           groups.set(item.category, []);
         }
         groups.get(item.category).push(item);
       }
 
+      // Pendientes agrupados por categoría
       for (const category of CATEGORIES) {
         const categoryItems = groups.get(category.id);
         if (!categoryItems || categoryItems.length === 0) continue;
 
-        // Pendientes primero; los comprados quedan al final del grupo.
         const sorted = [...categoryItems].sort(
-          (a, b) =>
-            Number(a.done) - Number(b.done) || a.createdAt - b.createdAt
+          (a, b) => a.createdAt - b.createdAt
         );
 
         const section = document.createElement("section");
@@ -386,21 +412,54 @@ document.addEventListener("DOMContentLoaded", () => {
         headingText.appendChild(createIcon(category.icon));
         headingText.append(category.label);
 
-        const pendingCount = categoryItems.filter((item) => !item.done).length;
+        const pendingCount = categoryItems.length;
         const count = document.createElement("span");
         count.className = "category-count";
-        count.textContent =
-          pendingCount === 0
-            ? "completa"
-            : `${pendingCount} ${
-                pendingCount === 1 ? "pendiente" : "pendientes"
-              }`;
+        count.textContent = `${pendingCount} ${
+          pendingCount === 1 ? "pendiente" : "pendientes"
+        }`;
 
         heading.append(headingText, count);
 
         const ul = document.createElement("ul");
         ul.className = "shopping-list";
         for (const item of sorted) {
+          ul.appendChild(createItemElement(item));
+        }
+
+        section.append(heading, ul);
+        listContainer.appendChild(section);
+      }
+
+      // Comprados al final de la lista, en orden de marcado
+      if (doneItems.length > 0) {
+        const sortedDone = [...doneItems].sort(
+          (a, b) =>
+            (a.doneAt ?? a.createdAt) - (b.doneAt ?? b.createdAt)
+        );
+
+        const section = document.createElement("section");
+        section.className = "category-group done-group";
+
+        const heading = document.createElement("h2");
+        heading.className = "category-title";
+
+        const headingText = document.createElement("span");
+        headingText.className = "category-name";
+        headingText.appendChild(createIcon("check-check"));
+        headingText.append("Comprados");
+
+        const count = document.createElement("span");
+        count.className = "category-count";
+        count.textContent = `${doneItems.length} ${
+          doneItems.length === 1 ? "comprado" : "comprados"
+        }`;
+
+        heading.append(headingText, count);
+
+        const ul = document.createElement("ul");
+        ul.className = "shopping-list";
+        for (const item of sortedDone) {
           ul.appendChild(createItemElement(item));
         }
 
@@ -498,27 +557,43 @@ document.addEventListener("DOMContentLoaded", () => {
     );
   }
 
-  // Añadir artículo
+  // Añadir artículo(s): separados por comas o uno solo
   itemForm.addEventListener("submit", (event) => {
     event.preventDefault();
     const raw = itemInput.value.trim();
     if (!raw) return;
 
+    const parts = splitItemsByCommas(raw);
+    if (parts.length === 0) return;
+
     const snapshot = itemManager.getSnapshot();
-    const result = itemManager.addItem(raw);
-    if (!result) return;
+    let message = null;
+
+    if (parts.length === 1) {
+      const result = itemManager.addItem(parts[0]);
+      if (!result) return;
+      if (result.merged) {
+        message = `"${result.item.name}" ya estaba: ahora ${formatQuantity(
+          result.item
+        )}`;
+      }
+    } else {
+      const result = addMany(parts);
+      if (result.added + result.merged === 0) return;
+      message = `Lista añadida: ${describeAddResult(
+        result.added,
+        result.merged
+      )}`;
+    }
 
     itemInput.value = "";
     render();
 
-    if (result.merged) {
-      showUndo(
-        `"${result.item.name}" ya estaba: ahora ${formatQuantity(result.item)}`,
-        () => {
-          itemManager.restoreSnapshot(snapshot);
-          render();
-        }
-      );
+    if (message) {
+      showUndo(message, () => {
+        itemManager.restoreSnapshot(snapshot);
+        render();
+      });
     }
 
     itemInput.focus();
@@ -716,8 +791,7 @@ document.addEventListener("DOMContentLoaded", () => {
     event.preventDefault();
     const lines = pasteInput.value
       .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter(Boolean);
+      .flatMap((line) => splitItemsByCommas(line));
 
     if (lines.length === 0) {
       pasteInput.focus();
