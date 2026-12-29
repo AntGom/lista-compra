@@ -1,4 +1,4 @@
-const CACHE_NAME = "lista-compra-v4";
+const CACHE_NAME = "lista-compra-v6";
 
 const APP_SHELL = [
   "./",
@@ -8,6 +8,7 @@ const APP_SHELL = [
   "./js/script.js",
   "./js/state.js",
   "./js/categories.js",
+  "./js/catalog.js",
   "./icons/favicon-32.png",
   "./icons/apple-touch-icon.png",
   "./icons/icon-192.png",

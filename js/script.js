@@ -5,6 +5,7 @@ import {
   themeManager,
 } from "./state.js";
 import { CATEGORIES, UNITS } from "./categories.js";
+import { CATALOG } from "./catalog.js";
 
 document.addEventListener("DOMContentLoaded", () => {
   const itemForm = document.getElementById("item-form");
@@ -19,13 +20,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const clearDoneBtn = document.getElementById("clear-done");
   const clearDoneLabel = document.getElementById("clear-done-label");
   const clearAllBtn = document.getElementById("clear-all");
+  const openCatalogBtn = document.getElementById("open-catalog");
   const themeToggle = document.getElementById("theme-toggle");
   const sunIcon = themeToggle.querySelector(".icon-sun");
   const moonIcon = themeToggle.querySelector(".icon-moon");
 
   const favoritesList = document.getElementById("favorites-list");
   const favoritesEmpty = document.getElementById("favorites-empty");
-  const openPasteBtn = document.getElementById("open-paste");
 
   const historyList = document.getElementById("history-list");
   const historyEmpty = document.getElementById("history-empty");
@@ -42,10 +43,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const editCategorySelect = document.getElementById("edit-category");
   const cancelEditBtn = document.getElementById("cancel-edit");
 
-  const pasteModal = document.getElementById("paste-modal");
-  const pasteForm = document.getElementById("paste-form");
-  const pasteInput = document.getElementById("paste-input");
-  const cancelPasteBtn = document.getElementById("cancel-paste");
+  const catalogModal = document.getElementById("catalog-modal");
+  const catalogSearchInput = document.getElementById("catalog-search");
+  const catalogTabs = document.getElementById("catalog-tabs");
+  const catalogProducts = document.getElementById("catalog-products");
+  const catalogAddBtn = document.getElementById("catalog-add");
+  const catalogAddLabel = document.getElementById("catalog-add-label");
+  const catalogCancelBtn = document.getElementById("catalog-cancel");
 
   const toast = document.getElementById("toast");
   const toastMessage = document.getElementById("toast-message");
@@ -54,6 +58,25 @@ document.addEventListener("DOMContentLoaded", () => {
   let editId = null;
   let toastTimer = null;
   let toastUndoAction = null;
+
+  const CATALOG_CATEGORIES = CATEGORIES.filter(
+    (category) =>
+      Array.isArray(CATALOG[category.id]) &&
+      CATALOG[category.id].length > 0
+  );
+
+  const CATALOG_INDEX = new Map();
+  for (const category of CATALOG_CATEGORIES) {
+    for (const product of CATALOG[category.id]) {
+      CATALOG_INDEX.set(`${category.id}:${product.name}`, {
+        category,
+        product,
+      });
+    }
+  }
+
+  let currentCatalogCategory = CATALOG_CATEGORIES[0]?.id ?? null;
+  const catalogSelected = new Set();
 
   // Rellenar los selectores del modal de edición
   for (const unit of UNITS) {
@@ -472,11 +495,143 @@ document.addEventListener("DOMContentLoaded", () => {
     renderHistory();
   }
 
+  function normalizeForSearch(value) {
+    return String(value)
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim();
+  }
+
+  function updateCatalogFooter() {
+    const count = catalogSelected.size;
+    catalogAddBtn.disabled = count === 0;
+    catalogAddLabel.textContent =
+      count > 0
+        ? `Añadir seleccionados (${count})`
+        : "Añadir seleccionados";
+  }
+
+  function createCatalogProductButton(category, product) {
+    const key = `${category.id}:${product.name}`;
+    const selected = catalogSelected.has(key);
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `catalog-product${selected ? " selected" : ""}`;
+    button.dataset.productKey = key;
+    button.setAttribute("aria-pressed", String(selected));
+
+    const info = document.createElement("span");
+    info.className = "catalog-product-info";
+
+    const name = document.createElement("span");
+    name.className = "catalog-product-name";
+    name.textContent = product.name;
+
+    const meta = document.createElement("span");
+    meta.className = "catalog-product-meta";
+    meta.textContent = formatQuantity(product);
+
+    const pending = itemManager.getPendingMatch(product.name, product.unit);
+    if (pending) {
+      meta.textContent += ` · Ya en la lista (${formatQuantity(pending)})`;
+    }
+
+    info.append(name, meta);
+
+    const state = document.createElement("span");
+    state.className = "catalog-product-state";
+    state.appendChild(createIcon(selected ? "check" : "plus"));
+
+    button.append(info, state);
+    return button;
+  }
+
+  function renderCatalogTabs() {
+    catalogTabs.innerHTML = "";
+
+    for (const category of CATALOG_CATEGORIES) {
+      const active = category.id === currentCatalogCategory;
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = `catalog-tab${active ? " active" : ""}`;
+      tab.dataset.categoryId = category.id;
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-selected", String(active));
+      tab.appendChild(createIcon(category.icon));
+
+      const label = document.createElement("span");
+      label.textContent = category.label;
+      tab.appendChild(label);
+
+      catalogTabs.appendChild(tab);
+    }
+  }
+
+  function renderCatalogProducts() {
+    catalogProducts.innerHTML = "";
+    const query = normalizeForSearch(catalogSearchInput.value);
+
+    const blocks = [];
+    for (const category of CATALOG_CATEGORIES) {
+      if (!query && category.id !== currentCatalogCategory) continue;
+
+      const products = CATALOG[category.id].filter(
+        (product) =>
+          !query || normalizeForSearch(product.name).includes(query)
+      );
+
+      if (products.length > 0) {
+        blocks.push({ category, products });
+      }
+    }
+
+    if (blocks.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "catalog-empty";
+      empty.textContent = query
+        ? "No se encontraron productos."
+        : "No hay productos en esta categoría.";
+      catalogProducts.appendChild(empty);
+      updateCatalogFooter();
+      return;
+    }
+
+    for (const { category, products } of blocks) {
+      if (query) {
+        const title = document.createElement("h3");
+        title.className = "catalog-group-title";
+        title.appendChild(createIcon(category.icon));
+        const label = document.createElement("span");
+        label.textContent = category.label;
+        title.appendChild(label);
+        catalogProducts.appendChild(title);
+      }
+
+      const grid = document.createElement("div");
+      grid.className = "catalog-grid";
+      for (const product of products) {
+        grid.appendChild(createCatalogProductButton(category, product));
+      }
+      catalogProducts.appendChild(grid);
+    }
+
+    updateCatalogFooter();
+  }
+
+  function renderCatalog() {
+    renderCatalogTabs();
+    renderCatalogProducts();
+    updateCatalogFooter();
+  }
+
   function closeAllModals() {
     document
       .querySelectorAll(".modal.show")
       .forEach((modal) => modal.classList.remove("show"));
     editId = null;
+    catalogSelected.clear();
   }
 
   function hideToast() {
@@ -780,26 +935,68 @@ document.addEventListener("DOMContentLoaded", () => {
 
   cancelDeleteBtn.addEventListener("click", closeAllModals);
 
-  // Pegar lista (varias líneas)
-  openPasteBtn.addEventListener("click", () => {
-    pasteInput.value = "";
-    pasteModal.classList.add("show");
-    pasteInput.focus();
+  // Catálogo de productos por categorías
+  openCatalogBtn.addEventListener("click", () => {
+    catalogSelected.clear();
+    catalogSearchInput.value = "";
+    if (!currentCatalogCategory) {
+      currentCatalogCategory = CATALOG_CATEGORIES[0]?.id ?? null;
+    }
+    renderCatalog();
+    catalogModal.classList.add("show");
   });
 
-  pasteForm.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const lines = pasteInput.value
-      .split(/\r?\n/)
-      .flatMap((line) => splitItemsByCommas(line));
+  catalogTabs.addEventListener("click", (event) => {
+    const tab = event.target.closest("button[data-category-id]");
+    if (!tab) return;
+    currentCatalogCategory = tab.dataset.categoryId;
+    catalogSearchInput.value = "";
+    renderCatalog();
+  });
 
-    if (lines.length === 0) {
-      pasteInput.focus();
-      return;
+  catalogSearchInput.addEventListener("input", () => {
+    renderCatalogProducts();
+  });
+
+  catalogProducts.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-product-key]");
+    if (!button) return;
+
+    const key = button.dataset.productKey;
+    const selected = !catalogSelected.has(key);
+
+    if (selected) {
+      catalogSelected.add(key);
+    } else {
+      catalogSelected.delete(key);
     }
 
+    button.classList.toggle("selected", selected);
+    button.setAttribute("aria-pressed", String(selected));
+
+    const state = button.querySelector(".catalog-product-state");
+    if (state) {
+      state.replaceChildren(createIcon(selected ? "check" : "plus"));
+    }
+
+    updateCatalogFooter();
+  });
+
+  catalogAddBtn.addEventListener("click", () => {
+    if (catalogSelected.size === 0) return;
+
+    const selectedProducts = [...catalogSelected]
+      .map((key) => CATALOG_INDEX.get(key))
+      .filter(Boolean)
+      .map(({ category, product }) => ({
+        name: product.name,
+        qty: product.qty,
+        unit: product.unit,
+        category: category.id,
+      }));
+
     const snapshot = itemManager.getSnapshot();
-    const result = addMany(lines);
+    const result = addMany(selectedProducts);
     if (result.added + result.merged === 0) return;
 
     closeAllModals();
@@ -813,10 +1010,10 @@ document.addEventListener("DOMContentLoaded", () => {
     );
   });
 
-  cancelPasteBtn.addEventListener("click", closeAllModals);
+  catalogCancelBtn.addEventListener("click", closeAllModals);
 
   // Cerrar modales haciendo clic fuera o con Escape
-  for (const modal of [confirmModal, editModal, pasteModal]) {
+  for (const modal of [confirmModal, editModal, catalogModal]) {
     modal.addEventListener("click", (event) => {
       if (event.target === modal) {
         closeAllModals();

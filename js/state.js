@@ -271,6 +271,14 @@ const itemManager = {
 
   getItem: (id) => items.find((item) => item.id === id) ?? null,
 
+  getPendingMatch: (name, unit) =>
+    items.find(
+      (item) =>
+        !item.done &&
+        item.unit === unit &&
+        normalizeKey(item.name) === normalizeKey(name)
+    ) ?? null,
+
   addItem: (rawInput) => {
     const parsed =
       typeof rawInput === "string"
